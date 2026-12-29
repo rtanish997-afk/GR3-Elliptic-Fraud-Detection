@@ -1,0 +1,9 @@
+data/
+study/*/
+study/preds.csv
+*.zip
+__pycache__/
+private_test/
+*.npz
+*.log
+.env
