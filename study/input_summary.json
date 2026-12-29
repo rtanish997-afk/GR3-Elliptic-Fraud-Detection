@@ -1,0 +1,25 @@
+{
+  "nodes": 203769,
+  "raw_edges": 234355,
+  "retained_edges": 234355,
+  "excluded_future_source_edges": 0,
+  "local_feature_count": 93,
+  "graph_feature_count": 187,
+  "class_counts": {
+    "licit": 42019,
+    "illicit": 4545,
+    "unknown": 157205
+  },
+  "labelled_split_sizes": {
+    "train_mask": 25207,
+    "validation_mask": 4687,
+    "final_train_mask": 29894,
+    "test_mask": 16670
+  },
+  "input_sha256": {
+    "features": "fd7f83573443c9e302e371d3f110e3b6224160f5d1ed8a287757936127800ff0",
+    "classes": "93e2e7b2405c735ba752bf6ba06b947561deddd1f5a8fc91e46f6a4c0e439493",
+    "edges": "a35053ba68a98e4382cae2ba65b9d9e36b23b6439e02dff084971b1b72a5156e"
+  },
+  "protocol": "Snapshot-level incoming aggregation; source time <= target time; no published aggregates or labels in features."
+}
