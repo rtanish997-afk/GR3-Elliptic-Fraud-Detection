@@ -7,3 +7,8 @@ private_test/
 *.npz
 *.log
 .env
+preds.csv
+full_predictions.csv
+predictions.csv
+.env.*
+*.pem
