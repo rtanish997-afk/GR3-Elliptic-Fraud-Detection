@@ -1,0 +1,25 @@
+{
+  "all_original": {
+    "rows": 750150,
+    "different_classes": 0,
+    "max_probability_delta": 5.000000002919336e-08
+  },
+  "bwgnn_full": {
+    "rows": 50010,
+    "different_classes": 0,
+    "max_probability_delta": 0.0
+  },
+  "fixed_trees_equal": true,
+  "notebook_byte_match": true,
+  "dependencies": {
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "torch": "2.16.0",
+    "scikit-learn": "1.10.0",
+    "xgboost": "3.5.0",
+    "scipy": "1.18.1",
+    "matplotlib": "3.11.2"
+  },
+  "local_python": "3.12.14",
+  "max_difference_local_replay_full": 0.0
+}

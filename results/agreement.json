@@ -1,0 +1,12 @@
+{
+  "kaggle": {
+    "rows": 300060,
+    "different_classes": 0,
+    "max_probability_delta": 1.1999999999234845e-06
+  },
+  "replay": {
+    "rows": 300060,
+    "different_classes": 0,
+    "max_probability_delta": 5.000000002919336e-08
+  }
+}

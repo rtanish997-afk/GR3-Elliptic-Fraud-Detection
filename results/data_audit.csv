@@ -1,0 +1,13 @@
+metric,before,after,handling
+nodes,203769,203769,Features merged with classes; sorted by time and ID
+edges,234355,234355,Future-source edges excluded; repeated edges retained
+feature_missing_to_graph_nonfinite,0,0,Raw all columns; output derived graph. Nonfinite local values abort; aggregates omitted
+class_missing_to_invalid_labels,0,0,Missing or invalid classes abort; unknown maps to -1
+edge_missing_cells,0,0,Missing endpoints abort
+duplicate_feature_ids,0,0,Duplicate feature IDs abort
+duplicate_class_ids,0,0,Duplicate class IDs abort
+unmatched_endpoints,0,0,Unmatched endpoints abort
+repeated_edges,0,0,Retained as parallel edges unless future-source
+licit,42019,42019,Raw 2 maps to 0
+illicit,4545,4545,Raw 1 maps to 1
+unknown,157205,157205,"Retained for context, not supervised"
