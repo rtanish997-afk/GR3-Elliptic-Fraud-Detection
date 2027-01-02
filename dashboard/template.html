@@ -1,71 +1,18 @@
-<!doctype html><html lang=en><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GR3 · Elliptic fraud detection</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GR3 · Temporal fraud detection</title>
 <style>
-*{box-sizing:border-box}body{font:15px system-ui,sans-serif;background:#edf3f6;color:#152f47;margin:0 auto;padding:22px;max-width:1130px}
-h1{font-size:clamp(25px,3.7vw,39px);letter-spacing:-1.2px;line-height:1.12;margin:9px 0}b,small,a{color:#096758}
-header{display:flex;gap:12px;flex-wrap:wrap;align-items:end;justify-content:space-between}p{line-height:1.5;margin:6px 0 10px}
-select,button{display:block;font:inherit;color:inherit;background:white;border:1px solid #bed0da;border-radius:6px;padding:9px;max-width:100%}
-button,select{cursor:pointer}button{background:#113c52;color:white;border-color:#113c52}button:hover{background:#11695e}
-nav{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:16px 0}label{display:block;max-width:100%;font-size:13px;font-weight:600}
-label select{margin-top:4px;font-weight:500;font-size:15px}section{background:white;border-radius:10px;border:1px solid #d3e2e7;overflow:auto;margin-bottom:14px;padding:16px}
-table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-th,td{padding:8px;border-bottom:1px solid #dbe5ea}th{font-size:13px;background:#eff5f8}td:first-child,th:first-child{text-align:left}
-tr.pick,tbody tr:hover{background:#def4ec}h2{font-size:18px;margin:0 0 8px}#view{padding:0}svg{display:block;width:100%;min-width:700px}
-#notice{background:#e8f5ee;color:#134d45;padding:10px 16px;margin:0}#notice.warn{background:#fff0e1;color:#733910}
-@media(max-width:700px){body{padding:11px}}@media print{button{display:none}section{break-inside:avoid}}
-</style>
-<header><div><small><b>TEAM 64 &nbsp; / &nbsp; GR3 &nbsp; / &nbsp; ELLIPTIC</b></small><h1>Fraud detection over time</h1></div><div>16,670 labelled transactions &nbsp; · &nbsp; 1,083 illicit</div></header>
-<nav><label>Model and update rule<select id="run"></select></label><label>Seed<select id="seed"><option>42</option><option>123</option><option>2026</option></select></label><label>Period<select id="period"></select></label><button id="download">Export CSV</button><button id="image">Save chart</button></nav>
-<section id="view"><div id="art"></div><p id="notice" role="status"></p></section>
-<section><h2>Comparison across three seeds</h2><p>Mean pooled scores. Worst F1 averages each seed’s minimum. Refits are totals. Times are mean refit seconds per seed.</p><table><thead><tr><th>Method<th>Accuracy<th>Precision<th>Recall<th>F1<th>AP<th>PR-AUC<th>ROC-AUC<th>Worst F1<th>Refits<th>Time</thead><tbody id="rank"></tbody></table></section>
-<section><h2>Period details</h2><p>Choose any row to inspect its confusion matrix. Error refers to all labelled transactions. Orange marks a refit after scoring.</p><table><thead><tr><th>Period<th>Illicit<th>Detected<th>Alerts<th>Mean risk<th>Precision<th>Recall<th>F1<th>AP<th>PR-AUC<th>PSI<th>KS<th>Error<th>Action</thead><tbody id="rows"></tbody></table></section>
-<p>AP weights precision by recall increments. PR-AUC uses trapezoids. A dash means unavailable. Fixed models have no update rule. The shift rule requires both mean PSI and KS to exceed their validation limits. The combined rule also checks the observed error after labels arrive. A warning at period 49 cannot cause a test-time refit.</p>
-<script>
-const periods=/*periods*/,seeds=/*seeds*/,comparison=/*comparison*/;
-const el=id=>document.getElementById(id),id=x=>x.model+'/'+x.policy;
-const names={combined:'Selective',every:'Every period',selective:'Shift only',combined_delay2:'Selective · delayed labels',combined_no_replay:'Selective · no replay',combined_no_filter:'Selective · all inputs',combined_no_weight:'Selective · equal weights',no_replay:'Shift only · no replay',no_weight:'Shift only · equal weights',no_filter:'Shift only · all inputs',delay2:'Shift only · delayed labels'};
-const label=x=>x.policy==='fixed'?({BWGNN:'Compact BWGNN',BWGNN_full:'Full BWGNN (local)',XGBoost:'Fixed XGBoost'}[x.model]||x.model):'XGBoost · '+names[x.policy];
-const pct=v=>v==null?'—':(100*v).toFixed(2)+'%',dec=v=>v==null?'—':v.toFixed(3);
-const field=(v,x,y,s=15,c='#152f47',w=500,align='start')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+align+'" font-family="Arial,sans-serif" font-size="'+s+'" fill="'+c+'" font-weight="'+w+'">'+v+'</text>';
-const box=(x,y,w,h,c)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="6" fill="'+c+'"/>';
-const warning=r=>r.drift||(r.error_limit!=null&&r.observed_error>r.error_limit);
-const action=r=>r.update?'Refit':warning(r)?'Warning':r.policy==='fixed'?'Fixed':'Keep';
-const tr=(cells,c='')=>'<tr class="'+c+'"><td>'+cells.join('</td><td>')+'</td></tr>';
-const sorted=comparison.slice().sort((a,b)=>b.f1_mean-a.f1_mean);
-for(const r of sorted)el('run').add(new Option(label(r),id(r)));
-for(let k=35;k<=49;k++)el('period').add(new Option(k,k));
-el('run').value='XGBoost/combined';el('period').value='38';
-function selected(){return periods.filter(x=>id(x)===el('run').value&&x.seed===+el('seed').value)}
-function draw(){
- const rows=selected(),r=rows.find(x=>x.period===+el('period').value),all=seeds.find(x=>id(x)===id(r)&&x.seed===r.seed);
- const teal='#087567',ink='#152f47',gray='#496477',orange='#b34c12';
- let a=box(0,0,1040,534,'#ffffff')+field(label(r),22,34,23,ink,700)+field('SEED  '+r.seed+'     /     PERIOD  '+r.period,1016,33,16,teal,700,'end');
- const values=[['Detection F1',pct(r.f1)],['Precision',pct(r.precision)],['Recall',pct(r.recall)],['AP',pct(r.ap)],['PR-AUC',pct(r.pr_auc)],['ROC-AUC',pct(r.roc_auc)]];
- values.forEach(([name,v],i)=>{const x=20+i*168;a+=box(x,52,160,76,i?'#edf3f7':'#dff3ed')+field(name,x+12,76,15,gray)+field(v,x+12,110,24,ink,700)});
- a+=field('Illicit F1 by period',22,161,18,ink,700)+field('●  Refit after scoring',657,161,14,orange,600,'end');
- const X=i=>74+i*40.8,Y=v=>338-v*154;
- for(let j=0;j<=4;j++){let y=Y(j/4);a+=box(70,y,591,1,'#d9e5ec')+field(j*25+'%',61,y+5,13,gray,500,'end')}
- a+=box(X(r.period-35)-10,177,20,167,'#d8eeea');
- a+='<polyline stroke="'+teal+'" stroke-width="3" fill="none" points="'+rows.map((u,i)=>X(i)+','+Y(u.f1)).join(' ')+'"/>';
- rows.forEach((u,i)=>{a+='<circle cx="'+X(i)+'" cy="'+Y(u.f1)+'" r="'+(u.period===r.period?7:4.7)+'" fill="'+(u.update?orange:teal)+'" stroke="white" stroke-width="1.4"/>'+field(u.period,X(i),362,14,gray,500,'middle')});
- a+=field('Period '+r.period+'  /  '+r.n+' labelled',698,161,18,ink,700);
- const cm=[['Illicit detected',r.tp],['Illicit missed',r.fn],['False alerts',r.fp],['Licit cleared',r.tn]];
- cm.forEach(([key,v],i)=>{let x=698+i%2*161,y=179+Math.floor(i/2)*89;a+=box(x,y,153,81,i===0||i===3?'#e4f3ee':'#fff0e4')+field(key,x+10,y+25,15,gray)+field(v,x+10,y+62,27,ink,700)});
- a+=box(20,383,1000,68,'#edf3f7');
- const stats=[['Pooled F1',pct(all.f1)],['Worst F1',pct(all.worst_f1)],['Worst periods',all.worst_periods],['Total refits',all.refits],['Refit seconds',dec(all.refit_seconds)]];
- stats.forEach(([k,v],i)=>{const x=36+196*i;a+=field(k,x,406,14,gray)+field(v,x,435,19,ink,700)});
- a+=field('After period '+r.period+'   /   '+action(r),22,481,18,warning(r)||r.update?orange:teal,700);
- a+=field('PSI   '+dec(r.psi)+' / '+dec(r.psi_limit),22,512,16,gray)+field('KS   '+dec(r.ks)+' / '+dec(r.ks_limit),270,512,16,gray)+field('Observed error   '+pct(r.observed_error)+' / '+pct(r.error_limit),492,512,16,gray)+field('Refit   '+dec(r.seconds)+' s',1010,512,16,gray,500,'end');
- el('art').innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 534" width="1040" height="534" style="height:auto" role="img" aria-label="Detection rates, timeline and confusion matrix">'+a+'</svg>';
- const notice=el('notice');notice.className=warning(r)?'warn':'';
- notice.textContent=(r.policy==='fixed'?'The fixed model did not monitor drift.':warning(r)?(r.drift?'Input shift exceeded both limits. ':'Observed error exceeded its limit. ')+(r.update?'The new model starts in period '+(r.period+1)+'.':'The test ends here. No later period remains.'):r.update?'Scheduled update for the next period.':'No update after this period.')+'  '+r.tp+' of '+r.fraud+' illicit transactions detected. '+r.alerts+' alerts.';
- el('rank').innerHTML=sorted.map(u=>tr([label(u),...['accuracy','precision','recall','f1','ap','pr_auc','roc_auc','worst_f1'].map(k=>pct(u[k+'_mean'])),Math.round(3*u.refits_mean),dec(u.refit_seconds_mean)],id(u)===id(r)?'pick':'')).join('');
- el('rows').innerHTML=rows.map(u=>tr([u.period,u.fraud,u.tp,u.alerts,pct(u.mean_risk),pct(u.precision),pct(u.recall),pct(u.f1),pct(u.ap),pct(u.pr_auc),dec(u.psi),dec(u.ks),pct(u.error??(1-u.accuracy)),action(u)],r.period===u.period?'pick':'')).join('');
- [...el('rows').children].forEach((row,i)=>row.onclick=()=>{el('period').value=String(i+35);draw()});
-}
-for(let k of ['run','seed','period'])el(k).onchange=draw;
-function save(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
-el('download').onclick=()=>{const rr=selected(),keys=Object.keys(rr[0]);const lines=rr.map(r=>keys.map(k=>'"'+String(r[k]??'').replaceAll('"','""')+'"').join(','));save(new Blob([[keys.join(','),...lines].join('\n')],{type:'text/csv'}),'GR3_periods.csv')};
-el('image').onclick=()=>{const img=new Image();const canvas=document.createElement('canvas');canvas.width=2080;canvas.height=1068;img.onload=()=>{canvas.getContext('2d').drawImage(img,0,0,2080,1068);canvas.toBlob(b=>save(b,'GR3_dashboard_view.png'))};img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(el('art').innerHTML)};
-draw();
-</script></html>
+body{margin:auto;max-width:1080px;padding:4vw;background:#f2f6f7;color:#14334b;font:16px/1.5 system-ui}h1{font-size:clamp(27px,4vw,44px);line-height:1.12;margin:12px 0}b,summary{color:#006e61;font-weight:700}section,details{background:white;padding:2.5%;margin:16px 0;border-radius:14px}summary{cursor:pointer}h2{margin:0;font-size:21px}img{width:100%}div,details{overflow:auto}table{width:100%;border-collapse:collapse;font:14px/1.6 system-ui;font-variant-numeric:tabular-nums;text-align:right}td,th{padding:6px 10px;border-bottom:1px solid #dde6ec}tr:nth-child(even){background:#f3f8fa}th:first-child{text-align:left}p{max-width:85ch}
+</style><body><b>GR3 &nbsp; / &nbsp; ELLIPTIC &nbsp; / &nbsp; SIX SEEDS</b>
+<h1>How often should a fraud detector update?</h1>
+<p>16,670 labelled transactions · 1,083 illicit · periods 35–49. Each seed sees the same timeline.</p>
+<section><h2>Accuracy and illicit F1 by refresh count</h2>
+<p>Shift25 reached <b>63.50% F1 in 11 refreshes</b>. Updating every period reached 62.59% in 14. The difference is exploratory. We examined warning thresholds after seeing test results.</p>
+<img alt="Two plots comparing regular, evenly spaced and drift-based updates" src="@plot@">
+@main@<p>Updates are means per run. The combined rule fired once across six runs. Late F1 pools periods 43–49 within each seed.</p></section>
+<details><summary>Exact paired tests · 64 sign patterns per contrast</summary><p>Differences are fractions. Bonferroni covers all ten contrasts. No adjusted p-value falls below 0.05. Shared periods limit generalization.</p>@pairs@</details>
+<section><h2>Which inputs matter?</h2><p>Illicit F1 with the same update dates and no feature mask during refits. The 43-feature row therefore differs from the main masked schedules.</p>@ablation@
+<p>43 uses 21 local inputs, incoming means and log degree. 93 uses every local input. 187 adds incoming means and log degree to those 93. The published 165 includes supplied aggregates. 166 adds period. Elliptic documents future information in f23–f94 and f131–f166. The wider designs are retrospective comparisons.</p>
+<img alt="TreeSHAP by period for the eight highest mean contributors" src="@heat@"><p>Fixed model, mean absolute contributions across transactions then seeds. Magnitude measures association with the model output.</p></section>
+<section><h2>Recency weighting and graph networks</h2><p>Decay applies during fitting. GNN updates fine-tune the decay GCN. The separate historical Full BWGNN replay uses a different protocol.</p>@gnn@</section>
+<section><h2>Late deterioration by period</h2><p>Mean illicit F1. Budget0 and budget2 adapt the alert volume to recent prevalence with zero or two additional periods of label delay. They require the complete current score distribution.</p>@late@</section>
+<details><summary>All 41 methods · ranking and classification metrics</summary><p>AP is average precision. PR_AUC uses trapezoidal integration. sdF1 is the sample standard deviation across seeds.</p>@scores@</details>
+<section><h2>Other datasets</h2><p>DGraph-Fin first-day user fraud F1 fell from 2.09% to 0.39% to 0% in consecutive test windows. Bitcoin Alpha and OTC predict negative ratings (28.61% and 38.51% F1). T-Finance and T-Social are static attribute checks only. Their released graph files have no documented event time.</p></section></body></html>
